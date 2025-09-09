@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>WuWa Tracker Clone</title>
+  <style>
+    body { background:#111; color:#fff; font-family:sans-serif; padding:20px; }
+    h1 { color:#0ff; }
+    input { width:70%; padding:10px; border-radius:6px; }
+    button { padding:10px 15px; border:none; border-radius:6px; margin-left:5px; background:#0ff; color:#000; font-weight:bold; cursor:pointer; }
+    table { margin-top:20px; border-collapse:collapse; width:100%; }
+    th, td { padding:10px; border:1px solid #333; text-align:left; }
+    th { background:#222; }
+    tr:nth-child(even) { background:#1a1a1a; }
+  </style>
+</head>
+<body>
+  <h1>WuWa Tracker Clone</h1>
+  <p>Paste link gacha kamu:</p>
+  <input id="url" placeholder="Paste link di sini..." />
+  <button onclick="ambil()">Ambil Data</button>
+  <div id="error" style="color:red; margin-top:10px;"></div>
+  <table id="hasil" style="display:none;">
+    <thead>
+      <tr>
+        <th>No</th>
+        <th>Waktu</th>
+        <th>Nama</th>
+        <th>Rarity</th>
+        <th>Banner</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <script>
+    function convertToApiUrl(uiUrl) {
+      try {
+        const params = uiUrl.split("?")[1].split("&");
+        const obj = {};
+        params.forEach(p => {
+          const [k,v] = p.split("=");
+          obj[k] = v;
+        });
+        return `https://aki-gm-resources-oversea.aki-game.net/aki/gacha/gachaLog?${Object.entries(obj).map(([k,v])=>k+"="+v).join("&")}&page=1&page_size=20`;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function ambil() {
+      const url = document.getElementById("url").value.trim();
+      document.getElementById("error").textContent = "";
+      document.getElementById("hasil").style.display = "none";
+
+      const apiUrl = convertToApiUrl(url);
+      if (!apiUrl) {
+        document.getElementById("error").textContent = "Link tidak valid!";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/proxy?url=${encodeURIComponent(apiUrl)}`);
+        if (!res.ok) throw new Error("Gagal ambil data: " + res.status);
+        const data = await res.json();
+
+        if (!data || !data.list) {
+          document.getElementById("error").textContent = "Data kosong atau format salah.";
+          return;
+        }
+
+        const tbody = document.getElementById("tbody");
+        tbody.innerHTML = "";
+        data.list.forEach((item, i) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${i+1}</td>
+            <td>${item.time}</td>
+            <td>${item.name}</td>
+            <td>${"★".repeat(item.rarity)}</td>
+            <td>${item.gacha_type}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        document.getElementById("hasil").style.display = "table";
+      } catch (err) {
+        document.getElementById("error").textContent = err.message;
+      }
+    }
+  </script>
+</body>
+</html>
